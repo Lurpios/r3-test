@@ -40,7 +40,7 @@ export function MainNav() {
       <SidebarHeader>
         <div className="flex items-center gap-2 p-2">
           <Icons.maestro className="h-6 w-6 text-primary" />
-          <span className="text-lg font-semibold">Maestro</span>
+          <span className="text-lg font-semibold">R3 DMC</span>
         </div>
       </SidebarHeader>
       <Separator />
