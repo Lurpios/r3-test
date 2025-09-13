@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  Sidebar,
   SidebarHeader,
   SidebarContent,
   SidebarMenu,
@@ -49,8 +48,9 @@ export function MainNav() {
         <SidebarMenu>
           {navItems.map((item) => (
             <SidebarMenuItem key={item.href}>
-              <Link href={item.href} passHref legacyBehavior>
+              <Link href={item.href} passHref>
                 <SidebarMenuButton
+                  as="a"
                   isActive={pathname === item.href || pathname.startsWith(`${item.href}/`)}
                   tooltip={item.label}
                 >
@@ -66,16 +66,16 @@ export function MainNav() {
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
-            <Link href="/settings" passHref legacyBehavior>
-              <SidebarMenuButton isActive={pathname === '/settings'} tooltip="Settings">
+            <Link href="/settings" passHref>
+              <SidebarMenuButton as="a" isActive={pathname === '/settings'} tooltip="Settings">
                 <Settings />
                 <span>Settings</span>
               </SidebarMenuButton>
             </Link>
           </SidebarMenuItem>
            <SidebarMenuItem>
-            <Link href="/login" passHref legacyBehavior>
-              <SidebarMenuButton tooltip="Logout">
+            <Link href="/login" passHref>
+              <SidebarMenuButton as="a" tooltip="Logout">
                 <LogOut />
                 <span>Logout</span>
               </SidebarMenuButton>
