@@ -1,6 +1,9 @@
 "use client"
 
+import * as React from 'react';
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
+import { format, getMonth, startOfMonth } from 'date-fns';
+import { useData } from "@/contexts/data-provider";
 
 import {
   Card,
@@ -16,15 +19,6 @@ import {
   ChartConfig,
 } from "@/components/ui/chart"
 
-const chartData = [
-  { month: "January", revenue: 186, profit: 80 },
-  { month: "February", revenue: 305, profit: 200 },
-  { month: "March", revenue: 237, profit: 120 },
-  { month: "April", revenue: 73, profit: 190 },
-  { month: "May", revenue: 209, profit: 130 },
-  { month: "June", revenue: 214, profit: 140 },
-]
-
 const chartConfig = {
   revenue: {
     label: "Revenue",
@@ -37,11 +31,41 @@ const chartConfig = {
 } satisfies ChartConfig
 
 export function RevenueProfitChart() {
+  const { bookings } = useData();
+
+  const chartData = React.useMemo(() => {
+    // Initialize data for the last 6 months
+    const last6Months = Array.from({ length: 6 }, (_, i) => {
+        const d = new Date();
+        d.setMonth(d.getMonth() - i);
+        return {
+            month: format(d, 'MMMM'),
+            revenue: 0,
+            profit: 0,
+        };
+    }).reverse();
+
+    bookings.forEach(booking => {
+        if (booking.status === 'Confirmed') {
+            const monthIndex = getMonth(booking.bookingDate);
+            const monthName = format(booking.bookingDate, 'MMMM');
+            const targetMonth = last6Months.find(m => m.month === monthName);
+
+            if(targetMonth) {
+                targetMonth.revenue += booking.salePrice;
+                targetMonth.profit += (booking.salePrice - booking.costPrice);
+            }
+        }
+    });
+
+    return last6Months;
+  }, [bookings]);
+
   return (
     <Card>
       <CardHeader>
         <CardTitle>Revenue & Profit Over Time</CardTitle>
-        <CardDescription>January - June 2024</CardDescription>
+        <CardDescription>Last 6 months</CardDescription>
       </CardHeader>
       <CardContent>
         <ChartContainer config={chartConfig}>

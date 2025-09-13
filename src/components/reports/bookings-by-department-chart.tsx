@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Label, Pie, PieChart, Sector } from "recharts"
+import { Label, Pie, PieChart } from "recharts"
 
 import {
   Card,
@@ -18,46 +18,58 @@ import {
   ChartLegendContent,
   ChartConfig
 } from "@/components/ui/chart"
+import { useData } from "@/contexts/data-provider"
+import { Booking } from "@/lib/types"
 
-const chartData = [
-  { department: "F&B", bookings: 275, fill: "var(--color-f-and-b)" },
-  { department: "Accommodation", bookings: 200, fill: "var(--color-accommodation)" },
-  { department: "Transport", bookings: 187, fill: "var(--color-transport)" },
-  { department: "Experiences", bookings: 173, fill: "var(--color-experiences)" },
-];
+const departmentConfig = {
+  "F&B": { label: "F&B", color: "hsl(var(--chart-1))" },
+  "Accommodation": { label: "Accommodation", color: "hsl(var(--chart-2))" },
+  "Transport": { label: "Transport", color: "hsl(var(--chart-3))" },
+  "Experiences": { label: "Experiences", color: "hsl(var(--chart-4))" },
+} as const;
 
 const chartConfig = {
   bookings: {
     label: "Bookings",
   },
-  "f-and-b": {
-    label: "F&B",
-    color: "hsl(var(--chart-1))",
-  },
-  accommodation: {
-    label: "Accommodation",
-    color: "hsl(var(--chart-2))",
-  },
-  transport: {
-    label: "Transport",
-    color: "hsl(var(--chart-3))",
-  },
-  experiences: {
-    label: "Experiences",
-    color: "hsl(var(--chart-4))",
-  },
+  ...departmentConfig
 } satisfies ChartConfig
 
+
 export function BookingsByDepartmentChart() {
+    const { bookings } = useData();
+
+    const chartData = React.useMemo(() => {
+        const departmentCounts: Record<Booking['department'], number> = {
+            "F&B": 0,
+            "Accommodation": 0,
+            "Transport": 0,
+            "Experiences": 0,
+        };
+
+        bookings.forEach(b => {
+            if (b.status === 'Confirmed') {
+                departmentCounts[b.department]++;
+            }
+        });
+
+        return Object.entries(departmentCounts).map(([department, count]) => ({
+            department,
+            bookings: count,
+            fill: `var(--color-${department.toLowerCase().replace('&', 'and')})`
+        }));
+
+    }, [bookings]);
+
     const totalBookings = React.useMemo(() => {
         return chartData.reduce((acc, curr) => acc + curr.bookings, 0)
-    }, [])
+    }, [chartData]);
 
   return (
     <Card className="flex flex-col">
       <CardHeader>
         <CardTitle>Bookings by Department</CardTitle>
-        <CardDescription>Showing the distribution of all bookings.</CardDescription>
+        <CardDescription>Showing the distribution of all confirmed bookings.</CardDescription>
       </CardHeader>
       <CardContent className="flex-1 pb-0">
         <ChartContainer

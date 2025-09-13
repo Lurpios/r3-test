@@ -76,7 +76,7 @@ import { Terminal } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Booking } from "@/lib/types";
-import { bookings, users } from "@/lib/data";
+import { users } from "@/lib/data";
 import { checkBlacklist } from "@/ai/flows/blacklist-warning";
 import { useToast } from "@/hooks/use-toast";
 import { PageHeader } from "../page-header";
@@ -199,8 +199,7 @@ export const columns: ColumnDef<Booking>[] = [
 ];
 
 export function BookingsTable() {
-  const { clients, suppliers } = useData();
-  const [data, setData] = React.useState(bookings);
+  const { clients, suppliers, bookings, addBooking } = useData();
   const [sorting, setSorting] = React.useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([]);
   const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({});
@@ -228,7 +227,6 @@ export function BookingsTable() {
           }
         } catch (error) {
           console.error("Blacklist check failed:", error);
-          // Optionally show a toast or a different warning
         }
       }
     };
@@ -236,8 +234,40 @@ export function BookingsTable() {
   }, [selectedClientId, selectedSupplierId]);
 
   function onSubmit(values: z.infer<typeof bookingFormSchema>) {
-    console.log(values);
-    // Here you would typically call a server action to create the booking
+    const client = clients.find(c => c.id === values.clientId);
+    const supplier = suppliers.find(s => s.id === values.supplierId);
+
+    if (!client || !supplier) {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Invalid client or supplier selected.",
+      });
+      return;
+    }
+    
+    // For simplicity, we'll generate some mock data for the new booking
+    const newBooking: Booking = {
+      id: `booking-${Date.now()}`,
+      client,
+      supplier,
+      requestDate: new Date(),
+      bookingDate: new Date(), // Or use a date picker
+      bookingTime: "N/A",
+      status: 'Pending',
+      department: 'F&B', // Or make this selectable
+      salePrice: 0,
+      costPrice: 0,
+      commissionAmount: 0,
+      commissionStatus: 'Owed',
+      clientInvoiceStatus: 'Uninvoiced',
+      reservedBy: users[0], // Mock current user
+      pax: 1, // Or make this selectable
+      notes: values.notes || '',
+    };
+    
+    addBooking(newBooking);
+
     toast({
       title: "Booking Created",
       description: "The new booking has been successfully created.",
@@ -248,7 +278,7 @@ export function BookingsTable() {
   }
 
   const table = useReactTable({
-    data,
+    data: bookings,
     columns,
     onSortingChange: setSorting,
     onColumnFiltersChange: setColumnFilters,

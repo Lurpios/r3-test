@@ -1,5 +1,9 @@
+
+"use client";
+
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
+import { useData } from "@/contexts/data-provider";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,7 +22,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { bookings } from "@/lib/data";
 import { cn } from "@/lib/utils";
 
 const statusVariantMap: { [key: string]: "default" | "secondary" | "destructive" } = {
@@ -28,6 +31,7 @@ const statusVariantMap: { [key: string]: "default" | "secondary" | "destructive"
 };
 
 export function RecentBookings() {
+  const { bookings } = useData();
   const recentBookings = bookings.slice(0, 5);
 
   return (
