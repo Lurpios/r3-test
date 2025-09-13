@@ -18,9 +18,11 @@ import {
   ChevronDown,
   MoreHorizontal,
   PlusCircle,
+  Trash2,
+  Edit,
 } from "lucide-react";
 
-import { useForm } from "react-hook-form";
+import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 
@@ -64,137 +66,175 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 
 import { Supplier } from "@/lib/types";
-import { suppliers } from "@/lib/data";
 import { useToast } from "@/hooks/use-toast";
 import { PageHeader } from "../page-header";
+import { useData } from "@/contexts/data-provider";
 
 const supplierFormSchema = z.object({
-  name: z.string().min(1, "Name is required."),
-  contactPersonName: z.string().min(1, "Contact name is required."),
-  contactPersonNumber: z.string().min(1, "Contact number is required."),
+  id: z.string().optional(),
+  name: z.string().optional(),
   commissionAgreement: z.string().optional(),
+  contactPeople: z.array(z.object({
+    label: z.string(),
+    name: z.string(),
+    number: z.string(),
+  })).optional(),
 });
 
-export const columns: ColumnDef<Supplier>[] = [
-  {
-    id: "select",
-    header: ({ table }) => (
-      <Checkbox
-        checked={table.getIsAllPageRowsSelected()}
-        onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-        aria-label="Select all"
-      />
-    ),
-    cell: ({ row }) => (
-      <Checkbox
-        checked={row.getIsSelected()}
-        onCheckedChange={(value) => row.toggleSelected(!!value)}
-        aria-label="Select row"
-      />
-    ),
-    enableSorting: false,
-    enableHiding: false,
-  },
-  {
-    accessorKey: "name",
-    header: ({ column }) => {
-        return (
-          <Button
-            variant="ghost"
-            onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-          >
-            Venue Name
-            <ArrowUpDown className="ml-2 h-4 w-4" />
-          </Button>
-        );
-      },
-    cell: ({ row }) => <div className="font-medium">{row.original.name}</div>,
-  },
-  {
-    accessorKey: "contact",
-    header: "Primary Contact",
-    cell: ({ row }) => (
-      <div>
-        <div>{row.original.contactPeople[0].name}</div>
-        <div className="text-sm text-muted-foreground">{row.original.contactPeople[0].number}</div>
-      </div>
-    ),
-  },
-  {
-    accessorKey: "commissionAgreement",
-    header: "Commission",
-    cell: ({ row }) => <div>{row.original.commissionAgreement}</div>,
-  },
-  {
-    id: "actions",
-    enableHiding: false,
-    cell: ({ row }) => {
-      return (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="h-8 w-8 p-0">
-              <span className="sr-only">Open menu</span>
-              <MoreHorizontal className="h-4 w-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuLabel>Actions</DropdownMenuLabel>
-            <DropdownMenuItem>Edit venue</DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem className="text-destructive">
-              Delete venue
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      );
-    },
-  },
-];
+type SupplierFormValues = z.infer<typeof supplierFormSchema>;
+
 
 export function SuppliersTable() {
-  const [data, setData] = React.useState(suppliers);
+  const { suppliers, addSupplier, updateSupplier } = useData();
   const [sorting, setSorting] = React.useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([]);
   const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({});
   const [rowSelection, setRowSelection] = React.useState({});
+  
+  const [dialogOpen, setDialogOpen] = React.useState(false);
+  const [currentSupplier, setCurrentSupplier] = React.useState<Supplier | null>(null);
 
-  const [openNewSupplier, setOpenNewSupplier] = React.useState(false);
   const { toast } = useToast();
 
-  const form = useForm<z.infer<typeof supplierFormSchema>>({
+  const form = useForm<SupplierFormValues>({
     resolver: zodResolver(supplierFormSchema),
     defaultValues: {
-        name: "",
-        contactPersonName: "",
-        contactPersonNumber: "",
-        commissionAgreement: "",
-    }
+      contactPeople: [{ label: 'Primary', name: '', number: '' }]
+    },
   });
 
-  function onSubmit(values: z.infer<typeof supplierFormSchema>) {
-    // This is a mock implementation. In a real app, you'd send this to a server.
-    const newSupplier: Supplier = {
-        id: `supplier-${data.length + 1}`,
-        name: values.name,
-        contactPeople: [{
-            label: 'Primary',
-            name: values.contactPersonName,
-            number: values.contactPersonNumber,
-        }],
-        commissionAgreement: values.commissionAgreement || 'N/A',
-    };
-    setData(prevData => [...prevData, newSupplier]);
-    
-    toast({
-      title: "Venue Created",
-      description: "The new venue has been successfully added.",
-    });
-    setOpenNewSupplier(false);
-    form.reset();
+  const { fields, append, remove } = useFieldArray({
+    control: form.control,
+    name: "contactPeople",
+  });
+
+  const handleOpenDialog = (supplier: Supplier | null = null) => {
+    setCurrentSupplier(supplier);
+    if (supplier) {
+      form.reset(supplier);
+    } else {
+      form.reset({
+        id: undefined,
+        name: "",
+        commissionAgreement: "",
+        contactPeople: [{ label: "Primary", name: "", number: "" }],
+      });
+    }
+    setDialogOpen(true);
+  };
+
+  function onSubmit(values: SupplierFormValues) {
+    if (currentSupplier) {
+      const updatedSupplier: Supplier = {
+        ...currentSupplier,
+        name: values.name || currentSupplier.name,
+        commissionAgreement: values.commissionAgreement || currentSupplier.commissionAgreement,
+        contactPeople: values.contactPeople || currentSupplier.contactPeople,
+      };
+      updateSupplier(updatedSupplier);
+      toast({
+        title: "Venue Updated",
+        description: "The venue has been successfully updated.",
+      });
+    } else {
+      const newSupplier: Supplier = {
+          id: `supplier-${Date.now()}`,
+          name: values.name || 'Unnamed Venue',
+          contactPeople: values.contactPeople || [],
+          commissionAgreement: values.commissionAgreement || 'N/A',
+      };
+      addSupplier(newSupplier);
+      toast({
+        title: "Venue Created",
+        description: "The new venue has been successfully added.",
+      });
+    }
+    setDialogOpen(false);
   }
 
+  const columns: ColumnDef<Supplier>[] = [
+    {
+      id: "select",
+      header: ({ table }) => (
+        <Checkbox
+          checked={table.getIsAllPageRowsSelected()}
+          onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+          aria-label="Select all"
+        />
+      ),
+      cell: ({ row }) => (
+        <Checkbox
+          checked={row.getIsSelected()}
+          onCheckedChange={(value) => row.toggleSelected(!!value)}
+          aria-label="Select row"
+        />
+      ),
+      enableSorting: false,
+      enableHiding: false,
+    },
+    {
+      accessorKey: "name",
+      header: ({ column }) => {
+          return (
+            <Button
+              variant="ghost"
+              onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+            >
+              Venue Name
+              <ArrowUpDown className="ml-2 h-4 w-4" />
+            </Button>
+          );
+        },
+      cell: ({ row }) => <div className="font-medium">{row.original.name}</div>,
+    },
+    {
+      accessorKey: "contact",
+      header: "Primary Contact",
+      cell: ({ row }) => (
+        <div>
+          <div>{row.original.contactPeople[0]?.name}</div>
+          <div className="text-sm text-muted-foreground">{row.original.contactPeople[0]?.number}</div>
+        </div>
+      ),
+    },
+    {
+      accessorKey: "commissionAgreement",
+      header: "Commission",
+      cell: ({ row }) => <div>{row.original.commissionAgreement}</div>,
+    },
+    {
+      id: "actions",
+      enableHiding: false,
+      cell: ({ row }) => {
+        const supplier = row.original;
+        return (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" className="h-8 w-8 p-0">
+                <span className="sr-only">Open menu</span>
+                <MoreHorizontal className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuLabel>Actions</DropdownMenuLabel>
+              <DropdownMenuItem onClick={() => handleOpenDialog(supplier)}>
+                <Edit className="mr-2 h-4 w-4" />
+                Edit venue
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem className="text-destructive">
+                 <Trash2 className="mr-2 h-4 w-4" />
+                Delete venue
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        );
+      },
+    },
+  ];
+
   const table = useReactTable({
-    data,
+    data: suppliers,
     columns,
     onSortingChange: setSorting,
     onColumnFiltersChange: setColumnFilters,
@@ -218,84 +258,111 @@ export function SuppliersTable() {
         title="Venues"
         description="Manage your venues and suppliers."
       >
-        <Dialog open={openNewSupplier} onOpenChange={setOpenNewSupplier}>
-          <DialogTrigger asChild>
-            <Button size="sm" className="gap-1">
-              <PlusCircle className="h-3.5 w-3.5" />
-               <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
-                New Venue
-              </span>
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="sm:max-w-[425px]">
-            <DialogHeader>
-              <DialogTitle>Add New Venue</DialogTitle>
-              <DialogDescription>
-                Fill in the details for the new venue/supplier.
-              </DialogDescription>
-            </DialogHeader>
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                <FormField
-                  control={form.control}
-                  name="name"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Venue Name</FormLabel>
-                      <FormControl>
-                        <Input placeholder="e.g. The Grand Restaurant" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                 <FormField
-                  control={form.control}
-                  name="contactPersonName"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Contact Person</FormLabel>
-                      <FormControl>
-                        <Input placeholder="e.g. Jean-Pierre" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                 <FormField
-                  control={form.control}
-                  name="contactPersonNumber"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Contact Number</FormLabel>
-                      <FormControl>
-                        <Input placeholder="e.g. +33-1-40-68-76-54" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="commissionAgreement"
-                  render={({ field }) => (
-                     <FormItem>
-                      <FormLabel>Commission Agreement</FormLabel>
-                      <FormControl>
-                        <Textarea placeholder="e.g. 10% on F&B" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <DialogFooter>
-                  <Button type="submit">Add Venue</Button>
-                </DialogFooter>
-              </form>
-            </Form>
-          </DialogContent>
-        </Dialog>
+        <Button size="sm" className="gap-1" onClick={() => handleOpenDialog()}>
+          <PlusCircle className="h-3.5 w-3.5" />
+          <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
+            New Venue
+          </span>
+        </Button>
       </PageHeader>
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{currentSupplier ? "Edit Venue" : "Add New Venue"}</DialogTitle>
+            <DialogDescription>
+             {currentSupplier ? "Update the venue's details." : "Fill in the details for the new venue/supplier."}
+            </DialogDescription>
+          </DialogHeader>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+              <FormField
+                control={form.control}
+                name="name"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Venue Name</FormLabel>
+                    <FormControl>
+                      <Input placeholder="e.g. The Grand Restaurant" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <div>
+                <FormLabel>Contact People</FormLabel>
+                {fields.map((field, index) => (
+                  <div key={field.id} className="flex items-center gap-2 mt-2">
+                     <FormField
+                      control={form.control}
+                      name={`contactPeople.${index}.label`}
+                      render={({ field }) => (
+                        <FormItem className="w-1/3">
+                          <FormControl>
+                             <Input placeholder="Label" {...field} />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name={`contactPeople.${index}.name`}
+                      render={({ field }) => (
+                        <FormItem className="flex-1">
+                          <FormControl>
+                            <Input placeholder="Name" {...field} />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+                     <FormField
+                      control={form.control}
+                      name={`contactPeople.${index}.number`}
+                      render={({ field }) => (
+                        <FormItem className="flex-1">
+                          <FormControl>
+                            <Input placeholder="Number" {...field} />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+                    <Button type="button" variant="ghost" size="icon" onClick={() => remove(index)}>
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  </div>
+                ))}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="mt-2"
+                  onClick={() => append({ label: 'Other', name: '', number: '' })}
+                >
+                  Add Contact
+                </Button>
+              </div>
+
+              <FormField
+                control={form.control}
+                name="commissionAgreement"
+                render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>Commission Agreement</FormLabel>
+                    <FormControl>
+                      <Textarea placeholder="e.g. 10% on F&B" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+                <Button type="submit">{currentSupplier ? "Save Changes" : "Add Venue"}</Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
       <div className="w-full">
         <div className="flex items-center py-4 gap-2">
           <Input

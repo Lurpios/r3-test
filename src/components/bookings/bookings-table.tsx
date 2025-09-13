@@ -76,10 +76,11 @@ import { Terminal } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Booking } from "@/lib/types";
-import { bookings, clients, suppliers, users } from "@/lib/data";
+import { bookings, users } from "@/lib/data";
 import { checkBlacklist } from "@/ai/flows/blacklist-warning";
 import { useToast } from "@/hooks/use-toast";
 import { PageHeader } from "../page-header";
+import { useData } from "@/contexts/data-provider";
 
 const bookingFormSchema = z.object({
   clientId: z.string().min(1, "Client is required."),
@@ -116,13 +117,13 @@ export const columns: ColumnDef<Booking>[] = [
     enableHiding: false,
   },
   {
-    id: "client.name",
+    id: "clientName",
     accessorKey: "client.name",
     header: "Client",
     cell: ({ row }) => <div>{row.original.client.name}</div>,
   },
   {
-    id: "supplier.name",
+    id: "supplierName",
     accessorKey: "supplier.name",
     header: "Supplier",
     cell: ({ row }) => <div>{row.original.supplier.name}</div>,
@@ -198,6 +199,7 @@ export const columns: ColumnDef<Booking>[] = [
 ];
 
 export function BookingsTable() {
+  const { clients, suppliers } = useData();
   const [data, setData] = React.useState(bookings);
   const [sorting, setSorting] = React.useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([]);
@@ -392,11 +394,11 @@ export function BookingsTable() {
           <Input
             placeholder="Filter by client or supplier..."
             value={
-              (table.getColumn("client.name")?.getFilterValue() as string) ?? ""
+              (table.getColumn("clientName")?.getFilterValue() as string) ?? ""
             }
             onChange={(event) => {
-              table.getColumn("client.name")?.setFilterValue(event.target.value);
-              table.getColumn("supplier.name")?.setFilterValue(event.target.value);
+              table.getColumn("clientName")?.setFilterValue(event.target.value);
+              table.getColumn("supplierName")?.setFilterValue(event.target.value);
             }
             }
             className="max-w-sm"

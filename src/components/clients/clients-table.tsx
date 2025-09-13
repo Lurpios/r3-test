@@ -18,9 +18,11 @@ import {
   ChevronDown,
   MoreHorizontal,
   PlusCircle,
+  Trash2,
+  Edit,
 } from "lucide-react";
 
-import { useForm } from "react-hook-form";
+import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 
@@ -61,152 +63,215 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 
 import { Badge } from "@/components/ui/badge";
 import { Client } from "@/lib/types";
-import { clients } from "@/lib/data";
 import { useToast } from "@/hooks/use-toast";
 import { PageHeader } from "../page-header";
 import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar";
+import { useData } from "@/contexts/data-provider";
 
 const clientFormSchema = z.object({
-  name: z.string().min(1, "Name is required."),
-  email: z.string().email("Invalid email address."),
+  id: z.string().optional(),
+  name: z.string().optional(),
+  title: z.string().optional(),
+  email: z.string().email({ message: "Invalid email address." }).optional().or(z.literal('')),
+  avatarUrl: z.string().url().optional().or(z.literal('')),
+  categories: z.array(z.enum(["VIP", "Regular"])).optional(),
   preferencesNotes: z.string().optional(),
+  contactNumbers: z.array(z.object({
+    label: z.string(),
+    number: z.string()
+  })).optional(),
 });
 
-export const columns: ColumnDef<Client>[] = [
-  {
-    id: "select",
-    header: ({ table }) => (
-      <Checkbox
-        checked={table.getIsAllPageRowsSelected()}
-        onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-        aria-label="Select all"
-      />
-    ),
-    cell: ({ row }) => (
-      <Checkbox
-        checked={row.getIsSelected()}
-        onCheckedChange={(value) => row.toggleSelected(!!value)}
-        aria-label="Select row"
-      />
-    ),
-    enableSorting: false,
-    enableHiding: false,
-  },
-  {
-    accessorKey: "name",
-    header: "Name",
-    cell: ({ row }) => (
-        <div className="flex items-center gap-3">
-        <Avatar className="hidden h-9 w-9 sm:flex">
-          <AvatarImage src={row.original.avatarUrl} alt={row.original.name} data-ai-hint="person face" />
-          <AvatarFallback>{row.original.name.charAt(0)}</AvatarFallback>
-        </Avatar>
-        <div className="font-medium">{row.original.name}</div>
-      </div>
-    ),
-  },
-  {
-    accessorKey: "email",
-    header: ({ column }) => {
-      return (
-        <Button
-          variant="ghost"
-          onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-        >
-          Email
-          <ArrowUpDown className="ml-2 h-4 w-4" />
-        </Button>
-      );
-    },
-    cell: ({ row }) => <div>{row.original.email}</div>,
-  },
-  {
-    accessorKey: "categories",
-    header: "Categories",
-    cell: ({ row }) => (
-      <div className="flex gap-1">
-        {row.original.categories.map(category => (
-          <Badge key={category} variant={category === 'VIP' ? 'default' : 'secondary'}>{category}</Badge>
-        ))}
-      </div>
-    ),
-  },
-  {
-    id: "actions",
-    enableHiding: false,
-    cell: ({ row }) => {
-      return (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="h-8 w-8 p-0">
-              <span className="sr-only">Open menu</span>
-              <MoreHorizontal className="h-4 w-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuLabel>Actions</DropdownMenuLabel>
-            <DropdownMenuItem>View client details</DropdownMenuItem>
-            <DropdownMenuItem>Edit client</DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem className="text-destructive">
-              Delete client
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      );
-    },
-  },
-];
+type ClientFormValues = z.infer<typeof clientFormSchema>;
 
 export function ClientsTable() {
-  const [data, setData] = React.useState(clients);
+  const { clients, addClient, updateClient } = useData();
   const [sorting, setSorting] = React.useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([]);
   const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({});
   const [rowSelection, setRowSelection] = React.useState({});
 
-  const [openNewClient, setOpenNewClient] = React.useState(false);
+  const [dialogOpen, setDialogOpen] = React.useState(false);
+  const [currentClient, setCurrentClient] = React.useState<Client | null>(null);
+
   const { toast } = useToast();
 
-  const form = useForm<z.infer<typeof clientFormSchema>>({
+  const form = useForm<ClientFormValues>({
     resolver: zodResolver(clientFormSchema),
     defaultValues: {
-        name: "",
-        email: "",
-        preferencesNotes: "",
-    }
+      contactNumbers: [{label: 'Mobile', number: ''}],
+      categories: ['Regular']
+    },
   });
 
-  function onSubmit(values: z.infer<typeof clientFormSchema>) {
-    console.log(values);
-    // This is a mock implementation. In a real app, you'd send this to a server.
-    const newClient: Client = {
-      id: `client-${data.length + 1}`,
-      name: values.name,
-      title: 'Mr./Ms.',
-      email: values.email,
-      categories: ['Regular'],
-      preferencesNotes: values.preferencesNotes || '',
-      blacklistedVenues: [],
-      contactNumbers: [],
-      avatarUrl: `https://picsum.photos/seed/new-client-${data.length + 1}/40/40`,
-    };
-    setData(prevData => [...prevData, newClient]);
-    
-    toast({
-      title: "Client Created",
-      description: "The new client has been successfully added.",
-    });
-    setOpenNewClient(false);
-    form.reset();
+  const { fields, append, remove } = useFieldArray({
+    control: form.control,
+    name: "contactNumbers",
+  });
+
+  const handleOpenDialog = (client: Client | null = null) => {
+    setCurrentClient(client);
+    if (client) {
+      form.reset({
+        ...client,
+        categories: client.categories as ["VIP" | "Regular"]
+      });
+    } else {
+      form.reset({
+        id: undefined,
+        name: "",
+        title: "",
+        email: "",
+        avatarUrl: "",
+        categories: ["Regular"],
+        preferencesNotes: "",
+        contactNumbers: [{ label: "Mobile", number: "" }],
+      });
+    }
+    setDialogOpen(true);
+  };
+
+  function onSubmit(values: ClientFormValues) {
+    if (currentClient) { // Editing existing client
+      const updatedClient: Client = {
+        ...currentClient,
+        name: values.name || currentClient.name,
+        title: values.title || currentClient.title,
+        email: values.email || currentClient.email,
+        categories: values.categories || currentClient.categories,
+        preferencesNotes: values.preferencesNotes || currentClient.preferencesNotes,
+        contactNumbers: values.contactNumbers || currentClient.contactNumbers,
+        avatarUrl: values.avatarUrl || currentClient.avatarUrl,
+      };
+      updateClient(updatedClient);
+      toast({
+        title: "Client Updated",
+        description: "The client's details have been successfully updated.",
+      });
+    } else { // Creating new client
+      const newClient: Client = {
+        id: `client-${Date.now()}`,
+        name: values.name || "Unnamed Client",
+        title: values.title || '',
+        email: values.email || '',
+        categories: values.categories || ['Regular'],
+        preferencesNotes: values.preferencesNotes || '',
+        blacklistedVenues: [],
+        contactNumbers: values.contactNumbers || [],
+        avatarUrl: values.avatarUrl || `https://picsum.photos/seed/new-client-${Date.now()}/40/40`,
+      };
+      addClient(newClient);
+      toast({
+        title: "Client Created",
+        description: "The new client has been successfully added.",
+      });
+    }
+    setDialogOpen(false);
   }
 
+  const columns: ColumnDef<Client>[] = [
+    {
+      id: "select",
+      header: ({ table }) => (
+        <Checkbox
+          checked={table.getIsAllPageRowsSelected()}
+          onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+          aria-label="Select all"
+        />
+      ),
+      cell: ({ row }) => (
+        <Checkbox
+          checked={row.getIsSelected()}
+          onCheckedChange={(value) => row.toggleSelected(!!value)}
+          aria-label="Select row"
+        />
+      ),
+      enableSorting: false,
+      enableHiding: false,
+    },
+    {
+      accessorKey: "name",
+      header: "Name",
+      cell: ({ row }) => (
+          <div className="flex items-center gap-3">
+          <Avatar className="hidden h-9 w-9 sm:flex">
+            <AvatarImage src={row.original.avatarUrl} alt={row.original.name} data-ai-hint="person face" />
+            <AvatarFallback>{row.original.name.charAt(0)}</AvatarFallback>
+          </Avatar>
+          <div className="font-medium">{row.original.name}</div>
+        </div>
+      ),
+    },
+    {
+      accessorKey: "email",
+      header: ({ column }) => {
+        return (
+          <Button
+            variant="ghost"
+            onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+          >
+            Email
+            <ArrowUpDown className="ml-2 h-4 w-4" />
+          </Button>
+        );
+      },
+      cell: ({ row }) => <div>{row.original.email}</div>,
+    },
+    {
+      accessorKey: "categories",
+      header: "Categories",
+      cell: ({ row }) => (
+        <div className="flex gap-1">
+          {row.original.categories.map(category => (
+            <Badge key={category} variant={category === 'VIP' ? 'default' : 'secondary'}>{category}</Badge>
+          ))}
+        </div>
+      ),
+    },
+    {
+      id: "actions",
+      enableHiding: false,
+      cell: ({ row }) => {
+        const client = row.original;
+        return (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" className="h-8 w-8 p-0">
+                <span className="sr-only">Open menu</span>
+                <MoreHorizontal className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuLabel>Actions</DropdownMenuLabel>
+              <DropdownMenuItem onClick={() => handleOpenDialog(client)}>
+                <Edit className="mr-2 h-4 w-4" />
+                Edit client
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem className="text-destructive">
+                <Trash2 className="mr-2 h-4 w-4" />
+                Delete client
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        );
+      },
+    },
+  ];
+
   const table = useReactTable({
-    data,
+    data: clients,
     columns,
     onSortingChange: setSorting,
     onColumnFiltersChange: setColumnFilters,
@@ -230,78 +295,152 @@ export function ClientsTable() {
         title="Clients"
         description="Manage your clients."
       >
-        <Dialog open={openNewClient} onOpenChange={setOpenNewClient}>
-          <DialogTrigger asChild>
-            <Button size="sm" className="gap-1">
-              <PlusCircle className="h-3.5 w-3.5" />
-               <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
-                New Client
-              </span>
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="sm:max-w-[425px]">
-            <DialogHeader>
-              <DialogTitle>Add New Client</DialogTitle>
-              <DialogDescription>
-                Fill in the details for the new client.
-              </DialogDescription>
-            </DialogHeader>
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                <FormField
-                  control={form.control}
-                  name="name"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Full Name</FormLabel>
-                      <FormControl>
-                        <Input placeholder="e.g. John Doe" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="email"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Email</FormLabel>
-                      <FormControl>
-                        <Input placeholder="e.g. john.doe@example.com" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="preferencesNotes"
-                  render={({ field }) => (
-                     <FormItem>
-                      <FormLabel>Preferences & Notes</FormLabel>
-                      <FormControl>
-                        <Textarea placeholder="e.g. Allergic to peanuts, prefers window seats." {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <DialogFooter>
-                  <Button type="submit">Add Client</Button>
-                </DialogFooter>
-              </form>
-            </Form>
-          </DialogContent>
-        </Dialog>
+        <Button size="sm" className="gap-1" onClick={() => handleOpenDialog()}>
+          <PlusCircle className="h-3.5 w-3.5" />
+          <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
+            New Client
+          </span>
+        </Button>
       </PageHeader>
+
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{currentClient ? "Edit Client" : "Add New Client"}</DialogTitle>
+            <DialogDescription>
+              {currentClient ? "Update the client's details." : "Fill in the details for the new client."}
+            </DialogDescription>
+          </DialogHeader>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+              <FormField
+                control={form.control}
+                name="name"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Full Name</FormLabel>
+                    <FormControl>
+                      <Input placeholder="e.g. John Doe" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="email"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Email</FormLabel>
+                    <FormControl>
+                      <Input placeholder="e.g. john.doe@example.com" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="categories"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Category</FormLabel>
+                    <Select onValueChange={(value) => field.onChange([value])} value={field.value?.[0]}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select a category" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="Regular">Regular</SelectItem>
+                        <SelectItem value="VIP">VIP</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="avatarUrl"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Avatar URL</FormLabel>
+                    <FormControl>
+                      <Input placeholder="https://example.com/image.png" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+               <div>
+                <FormLabel>Contact Numbers</FormLabel>
+                {fields.map((field, index) => (
+                  <div key={field.id} className="flex items-center gap-2 mt-2">
+                     <FormField
+                      control={form.control}
+                      name={`contactNumbers.${index}.label`}
+                      render={({ field }) => (
+                        <FormItem className="w-1/3">
+                          <FormControl>
+                             <Input placeholder="Label" {...field} />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name={`contactNumbers.${index}.number`}
+                      render={({ field }) => (
+                        <FormItem className="flex-1">
+                          <FormControl>
+                            <Input placeholder="Number" {...field} />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+                    <Button type="button" variant="ghost" size="icon" onClick={() => remove(index)}>
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  </div>
+                ))}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="mt-2"
+                  onClick={() => append({ label: 'Mobile', number: '' })}
+                >
+                  Add Number
+                </Button>
+              </div>
+              <FormField
+                control={form.control}
+                name="preferencesNotes"
+                render={({ field }) => (
+                   <FormItem>
+                    <FormLabel>Preferences & Notes</FormLabel>
+                    <FormControl>
+                      <Textarea placeholder="e.g. Allergic to peanuts, prefers window seats." {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+                <Button type="submit">{currentClient ? "Save Changes" : "Add Client"}</Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+      
       <div className="w-full">
         <div className="flex items-center py-4 gap-2">
           <Input
             placeholder="Filter by name or email..."
-            value={
-              (table.getColumn("name")?.getFilterValue() as string) ?? ""
-            }
+            value={(table.getColumn("name")?.getFilterValue() as string) ?? ""}
             onChange={(event) => {
               table.getColumn("name")?.setFilterValue(event.target.value);
               table.getColumn("email")?.setFilterValue(event.target.value);
