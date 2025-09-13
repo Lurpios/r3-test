@@ -324,7 +324,7 @@ export function SuppliersTable() {
                           <FormControl>
                             <Input placeholder="Name" {...field} />
                           </FormControl>
-                        </Item>
+                        </FormItem>
                       )}
                     />
                      <FormField
@@ -488,3 +488,5 @@ export function SuppliersTable() {
     </>
   );
 }
+
+    

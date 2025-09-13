@@ -600,7 +600,7 @@ export function BookingsTable() {
                           <FormControl>
                             <SelectTrigger>
                               <SelectValue placeholder="Select a department" />
-                            </Trigger>
+                            </SelectTrigger>
                           </FormControl>
                           <SelectContent>
                             <SelectItem value="F&B">F&B</SelectItem>
@@ -613,7 +613,7 @@ export function BookingsTable() {
                       </FormItem>
                     )}
                   />
-                  <div></div>
+                  
                   <FormField
                     control={form.control}
                     name="salePrice"
@@ -779,3 +779,5 @@ export function BookingsTable() {
     </>
   );
 }
+
+    
