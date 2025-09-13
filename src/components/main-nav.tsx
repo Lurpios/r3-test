@@ -20,11 +20,13 @@ import {
   Building2,
   Settings,
   LogOut,
+  CalendarDays
 } from 'lucide-react';
 import { Separator } from './ui/separator';
 
 const navItems = [
   { href: '/dashboard', icon: LayoutGrid, label: 'Dashboard' },
+  { href: '/calendar', icon: CalendarDays, label: 'Calendar' },
   { href: '/bookings', icon: Calendar, label: 'Bookings' },
   { href: '/commissions', icon: Banknote, label: 'Commissions' },
   { href: '/reports', icon: BarChart3, label: 'Reports' },

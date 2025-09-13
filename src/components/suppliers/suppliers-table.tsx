@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from 'next/link';
 import {
   ColumnDef,
   ColumnFiltersState,
@@ -20,6 +21,7 @@ import {
   PlusCircle,
   Trash2,
   Edit,
+  Eye,
 } from "lucide-react";
 
 import { useForm, useFieldArray } from "react-hook-form";
@@ -217,6 +219,12 @@ export function SuppliersTable() {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuLabel>Actions</DropdownMenuLabel>
+              <DropdownMenuItem asChild>
+                <Link href={`/suppliers/${supplier.id}`}>
+                  <Eye className="mr-2 h-4 w-4" />
+                  View History
+                </Link>
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={() => handleOpenDialog(supplier)}>
                 <Edit className="mr-2 h-4 w-4" />
                 Edit venue
@@ -251,6 +259,10 @@ export function SuppliersTable() {
       rowSelection,
     },
   });
+
+  const handleFilterChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    table.setGlobalFilter(event.target.value);
+  }
 
   return (
     <>
@@ -312,7 +324,7 @@ export function SuppliersTable() {
                           <FormControl>
                             <Input placeholder="Name" {...field} />
                           </FormControl>
-                        </FormItem>
+                        </Item>
                       )}
                     />
                      <FormField
@@ -366,13 +378,9 @@ export function SuppliersTable() {
       <div className="w-full">
         <div className="flex items-center py-4 gap-2">
           <Input
-            placeholder="Filter by name..."
-            value={
-              (table.getColumn("name")?.getFilterValue() as string) ?? ""
-            }
-            onChange={(event) =>
-              table.getColumn("name")?.setFilterValue(event.target.value)
-            }
+            placeholder="Filter venues..."
+            value={(table.getState().globalFilter as string) ?? ""}
+            onChange={handleFilterChange}
             className="max-w-sm"
           />
           <DropdownMenu>

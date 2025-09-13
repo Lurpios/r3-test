@@ -13,6 +13,7 @@ type DataContextType = {
   addSupplier: (supplier: Supplier) => void;
   updateSupplier: (supplier: Supplier) => void;
   addBooking: (booking: Booking) => void;
+  updateBooking: (booking: Booking) => void;
 };
 
 const DataContext = React.createContext<DataContextType | undefined>(undefined);
@@ -46,6 +47,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     setBookings((prev) => [booking, ...prev]);
   };
 
+  const updateBooking = (updatedBooking: Booking) => {
+    setBookings((prev) => 
+        prev.map((booking) => (booking.id === updatedBooking.id ? updatedBooking : booking))
+    );
+  };
+
   const value = {
     clients,
     suppliers,
@@ -54,7 +61,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     updateClient,
     addSupplier,
     updateSupplier,
-    addBooking
+    addBooking,
+    updateBooking,
   };
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;

@@ -21,8 +21,10 @@ import {
   File,
   ListFilter,
   CalendarIcon,
+  Edit,
+  Eye,
 } from "lucide-react";
-
+import Link from 'next/link';
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -87,8 +89,10 @@ import { useToast } from "@/hooks/use-toast";
 import { PageHeader } from "../page-header";
 import { useData } from "@/contexts/data-provider";
 import { cn } from "@/lib/utils";
+import { useRouter } from 'next/navigation';
 
 const bookingFormSchema = z.object({
+  id: z.string().optional(),
   clientId: z.string().min(1, "Client is required."),
   supplierId: z.string().min(1, "Supplier is required."),
   bookingDate: z.date({
@@ -103,6 +107,8 @@ const bookingFormSchema = z.object({
   notes: z.string().optional(),
 });
 
+type BookingFormValues = z.infer<typeof bookingFormSchema>;
+
 const statusVariantMap: {
   [key: string]: "default" | "secondary" | "destructive";
 } = {
@@ -111,120 +117,20 @@ const statusVariantMap: {
   Cancelled: "destructive",
 };
 
-export const columns: ColumnDef<Booking>[] = [
-  {
-    id: "select",
-    header: ({ table }) => (
-      <Checkbox
-        checked={table.getIsAllPageRowsSelected()}
-        onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-        aria-label="Select all"
-      />
-    ),
-    cell: ({ row }) => (
-      <Checkbox
-        checked={row.getIsSelected()}
-        onCheckedChange={(value) => row.toggleSelected(!!value)}
-        aria-label="Select row"
-      />
-    ),
-    enableSorting: false,
-    enableHiding: false,
-  },
-  {
-    id: "clientName",
-    accessorKey: "client.name",
-    header: "Client",
-    cell: ({ row }) => <div>{row.original.client.name}</div>,
-  },
-  {
-    id: "supplierName",
-    accessorKey: "supplier.name",
-    header: "Supplier",
-    cell: ({ row }) => <div>{row.original.supplier.name}</div>,
-  },
-  {
-    accessorKey: "bookingDate",
-    header: ({ column }) => {
-      return (
-        <Button
-          variant="ghost"
-          onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-        >
-          Booking Date
-          <ArrowUpDown className="ml-2 h-4 w-4" />
-        </Button>
-      );
-    },
-    cell: ({ row }) => (
-      <div>{new Date(row.original.bookingDate).toLocaleDateString()}</div>
-    ),
-  },
-  {
-    accessorKey: "status",
-    header: "Status",
-    cell: ({ row }) => (
-      <Badge variant={statusVariantMap[row.getValue("status") as string]}>
-        {row.getValue("status")}
-      </Badge>
-    ),
-  },
-  {
-    accessorKey: "salePrice",
-    header: () => <div className="text-right">Sale Price</div>,
-    cell: ({ row }) => {
-      const amount = parseFloat(row.getValue("salePrice"));
-      const formatted = new Intl.NumberFormat("en-US", {
-        style: "currency",
-        currency: "USD",
-      }).format(amount);
-      return <div className="text-right font-medium">{formatted}</div>;
-    },
-  },
-  {
-    accessorKey: "reservedBy.displayName",
-    header: "Reserved By",
-    cell: ({ row }) => <div>{row.original.reservedBy.displayName}</div>,
-  },
-  {
-    id: "actions",
-    enableHiding: false,
-    cell: ({ row }) => {
-      return (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="h-8 w-8 p-0">
-              <span className="sr-only">Open menu</span>
-              <MoreHorizontal className="h-4 w-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuLabel>Actions</DropdownMenuLabel>
-            <DropdownMenuItem>View booking details</DropdownMenuItem>
-            <DropdownMenuItem>Edit booking</DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem className="text-destructive">
-              Cancel booking
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      );
-    },
-  },
-];
-
 export function BookingsTable() {
-  const { clients, suppliers, bookings, addBooking } = useData();
+  const { clients, suppliers, bookings, addBooking, updateBooking } = useData();
   const [sorting, setSorting] = React.useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([]);
   const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({});
   const [rowSelection, setRowSelection] = React.useState({});
 
-  const [openNewBooking, setOpenNewBooking] = React.useState(false);
+  const [dialogOpen, setDialogOpen] = React.useState(false);
+  const [currentBooking, setCurrentBooking] = React.useState<Booking | null>(null);
   const [blacklistWarning, setBlacklistWarning] = React.useState<string | null>(null);
   const { toast } = useToast();
+  const router = useRouter();
 
-  const form = useForm<z.infer<typeof bookingFormSchema>>({
+  const form = useForm<BookingFormValues>({
     resolver: zodResolver(bookingFormSchema),
     defaultValues: {
       bookingTime: "12:00",
@@ -259,7 +165,35 @@ export function BookingsTable() {
     check();
   }, [selectedClientId, selectedSupplierId]);
 
-  function onSubmit(values: z.infer<typeof bookingFormSchema>) {
+  const handleOpenDialog = (booking: Booking | null = null) => {
+    setCurrentBooking(booking);
+    setBlacklistWarning(null);
+    if (booking) {
+      form.reset({
+        ...booking,
+        clientId: booking.client.id,
+        supplierId: booking.supplier.id,
+      });
+    } else {
+      form.reset({
+        id: undefined,
+        clientId: "",
+        supplierId: "",
+        bookingDate: new Date(),
+        bookingTime: "12:00",
+        pax: 1,
+        status: "Pending",
+        department: "F&B",
+        salePrice: 0,
+        costPrice: 0,
+        notes: "",
+      });
+    }
+    setDialogOpen(true);
+  };
+
+
+  function onSubmit(values: BookingFormValues) {
     const client = clients.find(c => c.id === values.clientId);
     const supplier = suppliers.find(s => s.id === values.supplierId);
 
@@ -274,35 +208,172 @@ export function BookingsTable() {
     
     const commissionAmount = values.salePrice - values.costPrice;
 
-    const newBooking: Booking = {
-      id: `booking-${Date.now()}`,
-      client,
-      supplier,
-      requestDate: new Date(),
-      bookingDate: values.bookingDate,
-      bookingTime: values.bookingTime,
-      status: values.status,
-      department: values.department,
-      salePrice: values.salePrice,
-      costPrice: values.costPrice,
-      commissionAmount: commissionAmount > 0 ? commissionAmount : 0,
-      commissionStatus: 'Owed',
-      clientInvoiceStatus: 'Uninvoiced',
-      reservedBy: users[0], // Mock current user
-      pax: values.pax,
-      notes: values.notes || '',
-    };
+    if (currentBooking) {
+      const updatedBooking: Booking = {
+        ...currentBooking,
+        client,
+        supplier,
+        bookingDate: values.bookingDate,
+        bookingTime: values.bookingTime,
+        status: values.status,
+        department: values.department,
+        salePrice: values.salePrice,
+        costPrice: values.costPrice,
+        commissionAmount: commissionAmount > 0 ? commissionAmount : 0,
+        pax: values.pax,
+        notes: values.notes || '',
+      };
+      updateBooking(updatedBooking);
+      toast({
+        title: "Booking Updated",
+        description: "The booking has been successfully updated.",
+      });
+    } else {
+      const newBooking: Booking = {
+        id: `booking-${Date.now()}`,
+        client,
+        supplier,
+        requestDate: new Date(),
+        bookingDate: values.bookingDate,
+        bookingTime: values.bookingTime,
+        status: values.status,
+        department: values.department,
+        salePrice: values.salePrice,
+        costPrice: values.costPrice,
+        commissionAmount: commissionAmount > 0 ? commissionAmount : 0,
+        commissionStatus: 'Owed',
+        clientInvoiceStatus: 'Uninvoiced',
+        reservedBy: users[0], // Mock current user
+        pax: values.pax,
+        notes: values.notes || '',
+      };
+      addBooking(newBooking);
+      toast({
+        title: "Booking Created",
+        description: "The new booking has been successfully created.",
+      });
+    }
     
-    addBooking(newBooking);
-
-    toast({
-      title: "Booking Created",
-      description: "The new booking has been successfully created.",
-    });
-    setOpenNewBooking(false);
+    setDialogOpen(false);
     form.reset();
     setBlacklistWarning(null);
   }
+
+  const columns: ColumnDef<Booking>[] = [
+    {
+      id: "select",
+      header: ({ table }) => (
+        <Checkbox
+          checked={table.getIsAllPageRowsSelected()}
+          onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+          aria-label="Select all"
+        />
+      ),
+      cell: ({ row }) => (
+        <Checkbox
+          checked={row.getIsSelected()}
+          onCheckedChange={(value) => row.toggleSelected(!!value)}
+          aria-label="Select row"
+        />
+      ),
+      enableSorting: false,
+      enableHiding: false,
+    },
+    {
+      id: "clientName",
+      accessorKey: "client.name",
+      header: "Client",
+      cell: ({ row }) => (
+          <Link href={`/clients/${row.original.client.id}`} className="hover:underline">
+              {row.original.client.name}
+          </Link>
+      ),
+    },
+    {
+      id: "supplierName",
+      accessorKey: "supplier.name",
+      header: "Supplier",
+      cell: ({ row }) => (
+           <Link href={`/suppliers/${row.original.supplier.id}`} className="hover:underline">
+              {row.original.supplier.name}
+          </Link>
+      ),
+    },
+    {
+      accessorKey: "bookingDate",
+      header: ({ column }) => {
+        return (
+          <Button
+            variant="ghost"
+            onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+          >
+            Booking Date
+            <ArrowUpDown className="ml-2 h-4 w-4" />
+          </Button>
+        );
+      },
+      cell: ({ row }) => (
+        <div>{new Date(row.original.bookingDate).toLocaleDateString()}</div>
+      ),
+    },
+    {
+      accessorKey: "status",
+      header: "Status",
+      cell: ({ row }) => (
+        <Badge variant={statusVariantMap[row.getValue("status") as string]}>
+          {row.getValue("status")}
+        </Badge>
+      ),
+    },
+    {
+      accessorKey: "salePrice",
+      header: () => <div className="text-right">Sale Price</div>,
+      cell: ({ row }) => {
+        const amount = parseFloat(row.getValue("salePrice"));
+        const formatted = new Intl.NumberFormat("en-US", {
+          style: "currency",
+          currency: "USD",
+        }).format(amount);
+        return <div className="text-right font-medium">{formatted}</div>;
+      },
+    },
+    {
+      id: 'reservedBy',
+      accessorKey: "reservedBy.displayName",
+      header: "Reserved By",
+      cell: ({ row }) => <div>{row.original.reservedBy.displayName}</div>,
+    },
+    {
+      id: "actions",
+      enableHiding: false,
+      cell: ({ row }) => {
+        const booking = row.original;
+        return (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" className="h-8 w-8 p-0">
+                <span className="sr-only">Open menu</span>
+                <MoreHorizontal className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuLabel>Actions</DropdownMenuLabel>
+              <DropdownMenuItem onClick={() => router.push(`/bookings/${booking.id}`)}>
+                 <Eye className="mr-2 h-4 w-4" /> View booking details
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => handleOpenDialog(booking)}>
+                <Edit className="mr-2 h-4 w-4" /> Edit booking
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem className="text-destructive">
+                Cancel booking
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        );
+      },
+    },
+  ];
 
   const table = useReactTable({
     data: bookings,
@@ -322,6 +393,12 @@ export function BookingsTable() {
       rowSelection,
     },
   });
+
+  const handleFilterChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+      const value = event.target.value;
+      table.setGlobalFilter(value);
+  }
+
 
   return (
     <>
@@ -353,9 +430,9 @@ export function BookingsTable() {
                 Export
               </span>
             </Button>
-          <Dialog open={openNewBooking} onOpenChange={setOpenNewBooking}>
+          <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
             <DialogTrigger asChild>
-              <Button size="sm" className="gap-1">
+              <Button size="sm" className="gap-1" onClick={() => handleOpenDialog()}>
                 <PlusCircle className="h-3.5 w-3.5" />
                  <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
                   New Booking
@@ -364,9 +441,9 @@ export function BookingsTable() {
             </DialogTrigger>
             <DialogContent className="sm:max-w-2xl">
               <DialogHeader>
-                <DialogTitle>Create New Booking</DialogTitle>
+                <DialogTitle>{currentBooking ? 'Edit Booking' : 'Create New Booking'}</DialogTitle>
                 <DialogDescription>
-                  Fill in the details for the new booking.
+                  {currentBooking ? 'Update the booking details.' : 'Fill in the details for the new booking.'}
                 </DialogDescription>
               </DialogHeader>
               <Form {...form}>
@@ -523,7 +600,7 @@ export function BookingsTable() {
                           <FormControl>
                             <SelectTrigger>
                               <SelectValue placeholder="Select a department" />
-                            </SelectTrigger>
+                            </Trigger>
                           </FormControl>
                           <SelectContent>
                             <SelectItem value="F&B">F&B</SelectItem>
@@ -581,7 +658,7 @@ export function BookingsTable() {
                     )}
                   />
                   <DialogFooter className="md:col-span-2">
-                    <Button type="submit">Create Booking</Button>
+                    <Button type="submit">{currentBooking ? 'Save Changes' : 'Create Booking'}</Button>
                   </DialogFooter>
                 </form>
               </Form>
@@ -592,15 +669,9 @@ export function BookingsTable() {
       <div className="w-full">
         <div className="flex items-center py-4 gap-2">
           <Input
-            placeholder="Filter by client or supplier..."
-            value={
-              (table.getColumn("clientName")?.getFilterValue() as string) ?? ""
-            }
-            onChange={(event) => {
-              const filterValue = event.target.value;
-              table.getColumn("clientName")?.setFilterValue(filterValue);
-              table.getColumn("supplierName")?.setFilterValue(filterValue);
-            }}
+            placeholder="Filter bookings..."
+            value={(table.getState().globalFilter as string) ?? ""}
+            onChange={handleFilterChange}
             className="max-w-sm"
           />
           <DropdownMenu>
@@ -708,5 +779,3 @@ export function BookingsTable() {
     </>
   );
 }
-
-    
