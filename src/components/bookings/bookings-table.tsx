@@ -116,11 +116,13 @@ export const columns: ColumnDef<Booking>[] = [
     enableHiding: false,
   },
   {
+    id: "client.name",
     accessorKey: "client.name",
     header: "Client",
     cell: ({ row }) => <div>{row.original.client.name}</div>,
   },
   {
+    id: "supplier.name",
     accessorKey: "supplier.name",
     header: "Supplier",
     cell: ({ row }) => <div>{row.original.supplier.name}</div>,
