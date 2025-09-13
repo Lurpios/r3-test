@@ -1,0 +1,163 @@
+import { User, Client, Supplier, Booking } from '@/lib/types';
+
+export const users: User[] = [
+  { uid: 'user-1', email: 'manager@maestro.com', displayName: 'Alex Rivera', role: 'manager', avatarUrl: 'https://picsum.photos/seed/user-1/40/40' },
+  { uid: 'user-2', email: 'team@maestro.com', displayName: 'Jordan Lee', role: 'team-member', avatarUrl: 'https://picsum.photos/seed/user-2/40/40' },
+];
+
+export const clients: Client[] = [
+  {
+    id: 'client-1',
+    name: 'Eleanor Vance',
+    title: 'Ms.',
+    email: 'eleanor.vance@example.com',
+    categories: ['VIP'],
+    preferencesNotes: 'Prefers window seats. Allergic to peanuts.',
+    blacklistedVenues: ['supplier-3'],
+    contactNumbers: [{ label: 'Mobile', number: '+1-202-555-0174' }],
+    avatarUrl: 'https://picsum.photos/seed/client-1/40/40',
+  },
+  {
+    id: 'client-2',
+    name: 'Marcus Thorne',
+    title: 'Mr.',
+    email: 'marcus.thorne@example.com',
+    categories: ['Regular'],
+    preferencesNotes: 'Enjoys classical music.',
+    blacklistedVenues: [],
+    contactNumbers: [{ label: 'Mobile', number: '+44-20-7946-0958' }],
+    avatarUrl: 'https://picsum.photos/seed/client-2/40/40',
+  },
+  {
+    id: 'client-3',
+    name: 'Isabella Rossi',
+    title: 'Dr.',
+    email: 'isabella.rossi@example.com',
+    categories: ['VIP'],
+    preferencesNotes: 'Vegan. Requires private transfers.',
+    blacklistedVenues: [],
+    contactNumbers: [{ label: 'Office', number: '+39-06-12345678' }],
+    avatarUrl: 'https://picsum.photos/seed/client-3/40/40',
+  },
+];
+
+export const suppliers: Supplier[] = [
+  {
+    id: 'supplier-1',
+    name: 'The Grand Restaurant',
+    contactPeople: [{ label: 'Manager', name: 'Jean-Pierre', number: '+33-1-40-68-76-54' }],
+    commissionAgreement: '10% on F&B',
+  },
+  {
+    id: 'supplier-2',
+    name: 'Elysian Hotel',
+    contactPeople: [{ label: 'Reservations', name: 'Sofia', number: '+34-91-123-4567' }],
+    commissionAgreement: '15% on rooms, 5% on services',
+  },
+  {
+    id: 'supplier-3',
+    name: 'Azure Nightclub',
+    contactPeople: [{ label: 'VIP Host', name: 'Leo', number: '+1-305-555-0199' }],
+    commissionAgreement: '20% on table service',
+  },
+];
+
+const today = new Date();
+const addDays = (date: Date, days: number) => {
+  const result = new Date(date);
+  result.setDate(result.getDate() + days);
+  return result;
+};
+
+export const bookings: Booking[] = [
+  {
+    id: 'booking-1',
+    client: clients[0],
+    supplier: suppliers[0],
+    requestDate: addDays(today, -5),
+    bookingDate: addDays(today, 0),
+    bookingTime: '20:00',
+    status: 'Confirmed',
+    department: 'F&B',
+    salePrice: 350,
+    costPrice: 315,
+    commissionAmount: 35,
+    commissionStatus: 'Owed',
+    clientInvoiceStatus: 'Invoiced',
+    reservedBy: users[0],
+    pax: 2,
+    notes: 'Anniversary dinner. Requested best table.',
+  },
+  {
+    id: 'booking-2',
+    client: clients[1],
+    supplier: suppliers[1],
+    requestDate: addDays(today, -10),
+    bookingDate: addDays(today, 2),
+    bookingTime: '14:00 Check-in',
+    status: 'Confirmed',
+    department: 'Accommodation',
+    salePrice: 1200,
+    costPrice: 1020,
+    commissionAmount: 180,
+    commissionStatus: 'Owed',
+    clientInvoiceStatus: 'Paid',
+    reservedBy: users[1],
+    pax: 2,
+    notes: 'Honeymoon suite.',
+  },
+  {
+    id: 'booking-3',
+    client: clients[2],
+    supplier: suppliers[2],
+    requestDate: addDays(today, -1),
+    bookingDate: addDays(today, 1),
+    bookingTime: '23:00',
+    status: 'Pending',
+    department: 'Experiences',
+    salePrice: 800,
+    costPrice: 640,
+    commissionAmount: 160,
+    commissionStatus: 'Owed',
+    clientInvoiceStatus: 'Uninvoiced',
+    reservedBy: users[0],
+    pax: 4,
+    notes: 'Requires specific DJ.',
+  },
+  {
+    id: 'booking-4',
+    client: clients[0],
+    supplier: suppliers[1],
+    requestDate: addDays(today, -20),
+    bookingDate: addDays(today, -15),
+    bookingTime: 'Anytime',
+    status: 'Cancelled',
+    department: 'Transport',
+    salePrice: 250,
+    costPrice: 225,
+    commissionAmount: 25,
+    commissionStatus: 'Owed',
+    clientInvoiceStatus: 'Invoiced',
+    reservedBy: users[1],
+    pax: 1,
+    notes: 'Airport transfer.',
+  },
+    {
+    id: 'booking-5',
+    client: clients[1],
+    supplier: suppliers[0],
+    requestDate: addDays(today, -2),
+    bookingDate: addDays(today, 5),
+    bookingTime: '19:30',
+    status: 'Pending',
+    department: 'F&B',
+    salePrice: 200,
+    costPrice: 180,
+    commissionAmount: 20,
+    commissionStatus: 'Owed',
+    clientInvoiceStatus: 'Uninvoiced',
+    reservedBy: users[0],
+    pax: 2,
+    notes: 'Business dinner.',
+  },
+];

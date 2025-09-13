@@ -1,3 +1,40 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "user-1",
+      "description": "Avatar for Alex Rivera",
+      "imageUrl": "https://picsum.photos/seed/user-1/40/40",
+      "imageHint": "man portrait"
+    },
+    {
+      "id": "user-2",
+      "description": "Avatar for Jordan Lee",
+      "imageUrl": "https://picsum.photos/seed/user-2/40/40",
+      "imageHint": "woman portrait"
+    },
+    {
+      "id": "client-1",
+      "description": "Avatar for Eleanor Vance",
+      "imageUrl": "https://picsum.photos/seed/client-1/40/40",
+      "imageHint": "woman profile"
+    },
+    {
+      "id": "client-2",
+      "description": "Avatar for Marcus Thorne",
+      "imageUrl": "https://picsum.photos/seed/client-2/40/40",
+      "imageHint": "man profile"
+    },
+    {
+      "id": "client-3",
+      "description": "Avatar for Isabella Rossi",
+      "imageUrl": "https://picsum.photos/seed/client-3/40/40",
+      "imageHint": "woman face"
+    },
+    {
+      "id": "hero-dashboard",
+      "description": "Abstract background for dashboard",
+      "imageUrl": "https://picsum.photos/seed/hero-dash/1200/800",
+      "imageHint": "abstract office"
+    }
+  ]
 }
