@@ -20,11 +20,13 @@ import {
   PlusCircle,
   File,
   ListFilter,
+  CalendarIcon,
 } from "lucide-react";
 
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
+import { format } from "date-fns";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -58,6 +60,7 @@ import {
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -70,6 +73,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
 import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Terminal } from "lucide-react";
@@ -81,10 +86,20 @@ import { checkBlacklist } from "@/ai/flows/blacklist-warning";
 import { useToast } from "@/hooks/use-toast";
 import { PageHeader } from "../page-header";
 import { useData } from "@/contexts/data-provider";
+import { cn } from "@/lib/utils";
 
 const bookingFormSchema = z.object({
   clientId: z.string().min(1, "Client is required."),
   supplierId: z.string().min(1, "Supplier is required."),
+  bookingDate: z.date({
+    required_error: "A booking date is required.",
+  }),
+  bookingTime: z.string().min(1, "Booking time is required."),
+  pax: z.coerce.number().min(1, "Number of guests must be at least 1."),
+  status: z.enum(["Pending", "Confirmed", "Cancelled"]),
+  department: z.enum(["F&B", "Accommodation", "Transport", "Experiences"]),
+  salePrice: z.coerce.number().min(0, "Sale price must be a positive number."),
+  costPrice: z.coerce.number().min(0, "Cost price must be a positive number."),
   notes: z.string().optional(),
 });
 
@@ -211,10 +226,21 @@ export function BookingsTable() {
 
   const form = useForm<z.infer<typeof bookingFormSchema>>({
     resolver: zodResolver(bookingFormSchema),
+    defaultValues: {
+      bookingTime: "12:00",
+      pax: 1,
+      status: "Pending",
+      department: "F&B",
+      salePrice: 0,
+      costPrice: 0,
+      notes: "",
+    }
   });
 
   const selectedClientId = form.watch('clientId');
   const selectedSupplierId = form.watch('supplierId');
+  const salePrice = form.watch('salePrice');
+  const costPrice = form.watch('costPrice');
 
   React.useEffect(() => {
     const check = async () => {
@@ -246,23 +272,24 @@ export function BookingsTable() {
       return;
     }
     
-    // For simplicity, we'll generate some mock data for the new booking
+    const commissionAmount = values.salePrice - values.costPrice;
+
     const newBooking: Booking = {
       id: `booking-${Date.now()}`,
       client,
       supplier,
       requestDate: new Date(),
-      bookingDate: new Date(), // Or use a date picker
-      bookingTime: "N/A",
-      status: 'Pending',
-      department: 'F&B', // Or make this selectable
-      salePrice: 0,
-      costPrice: 0,
-      commissionAmount: 0,
+      bookingDate: values.bookingDate,
+      bookingTime: values.bookingTime,
+      status: values.status,
+      department: values.department,
+      salePrice: values.salePrice,
+      costPrice: values.costPrice,
+      commissionAmount: commissionAmount > 0 ? commissionAmount : 0,
       commissionStatus: 'Owed',
       clientInvoiceStatus: 'Uninvoiced',
       reservedBy: users[0], // Mock current user
-      pax: 1, // Or make this selectable
+      pax: values.pax,
       notes: values.notes || '',
     };
     
@@ -335,7 +362,7 @@ export function BookingsTable() {
                 </span>
               </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[425px]">
+            <DialogContent className="sm:max-w-2xl">
               <DialogHeader>
                 <DialogTitle>Create New Booking</DialogTitle>
                 <DialogDescription>
@@ -343,9 +370,9 @@ export function BookingsTable() {
                 </DialogDescription>
               </DialogHeader>
               <Form {...form}>
-                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                <form onSubmit={form.handleSubmit(onSubmit)} className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {blacklistWarning && (
-                     <Alert variant="destructive">
+                     <Alert variant="destructive" className="md:col-span-2">
                       <Terminal className="h-4 w-4" />
                       <AlertTitle>Blacklist Warning!</AlertTitle>
                       <AlertDescription>
@@ -397,11 +424,154 @@ export function BookingsTable() {
                       </FormItem>
                     )}
                   />
+                   <FormField
+                    control={form.control}
+                    name="bookingDate"
+                    render={({ field }) => (
+                      <FormItem className="flex flex-col">
+                        <FormLabel>Booking Date</FormLabel>
+                        <Popover>
+                          <PopoverTrigger asChild>
+                            <FormControl>
+                              <Button
+                                variant={"outline"}
+                                className={cn(
+                                  "w-full pl-3 text-left font-normal",
+                                  !field.value && "text-muted-foreground"
+                                )}
+                              >
+                                {field.value ? (
+                                  format(field.value, "PPP")
+                                ) : (
+                                  <span>Pick a date</span>
+                                )}
+                                <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                              </Button>
+                            </FormControl>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-auto p-0" align="start">
+                            <Calendar
+                              mode="single"
+                              selected={field.value}
+                              onSelect={field.onChange}
+                              disabled={(date) =>
+                                date < new Date(new Date().setHours(0,0,0,0))
+                              }
+                              initialFocus
+                            />
+                          </PopoverContent>
+                        </Popover>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                   <FormField
+                    control={form.control}
+                    name="bookingTime"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Booking Time</FormLabel>
+                        <FormControl>
+                          <Input type="time" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="pax"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Guests (Pax)</FormLabel>
+                        <FormControl>
+                          <Input type="number" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="status"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Status</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select a status" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="Pending">Pending</SelectItem>
+                            <SelectItem value="Confirmed">Confirmed</SelectItem>
+                            <SelectItem value="Cancelled">Cancelled</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="department"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Department</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select a department" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="F&B">F&B</SelectItem>
+                            <SelectItem value="Accommodation">Accommodation</SelectItem>
+                            <SelectItem value="Transport">Transport</SelectItem>
+                            <SelectItem value="Experiences">Experiences</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <div></div>
+                  <FormField
+                    control={form.control}
+                    name="salePrice"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Sale Price ($)</FormLabel>
+                        <FormControl>
+                          <Input type="number" step="0.01" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                   <FormField
+                    control={form.control}
+                    name="costPrice"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Cost Price ($)</FormLabel>
+                        <FormControl>
+                          <Input type="number" step="0.01" {...field} />
+                        </FormControl>
+                         <FormDescription>
+                          Commission: ${(salePrice - costPrice > 0 ? salePrice - costPrice : 0).toFixed(2)}
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
                   <FormField
                     control={form.control}
                     name="notes"
                     render={({ field }) => (
-                       <FormItem>
+                       <FormItem className="md:col-span-2">
                         <FormLabel>Notes</FormLabel>
                         <FormControl>
                           <Textarea placeholder="Add any relevant notes..." {...field} />
@@ -410,7 +580,7 @@ export function BookingsTable() {
                       </FormItem>
                     )}
                   />
-                  <DialogFooter>
+                  <DialogFooter className="md:col-span-2">
                     <Button type="submit">Create Booking</Button>
                   </DialogFooter>
                 </form>
@@ -427,10 +597,10 @@ export function BookingsTable() {
               (table.getColumn("clientName")?.getFilterValue() as string) ?? ""
             }
             onChange={(event) => {
-              table.getColumn("clientName")?.setFilterValue(event.target.value);
-              table.getColumn("supplierName")?.setFilterValue(event.target.value);
-            }
-            }
+              const filterValue = event.target.value;
+              table.getColumn("clientName")?.setFilterValue(filterValue);
+              table.getColumn("supplierName")?.setFilterValue(filterValue);
+            }}
             className="max-w-sm"
           />
           <DropdownMenu>
@@ -538,3 +708,5 @@ export function BookingsTable() {
     </>
   );
 }
+
+    
